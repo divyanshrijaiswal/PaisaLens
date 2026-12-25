@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8">
+<title>PaisaLens</title>
+<meta name="claude:search" content="PaisaLens is a student expense tracker. Add income, expenses and bank–cash transfers, see balances, a monthly report and a budget warning. Soft cream and sage design.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fbf7ef;--card:#fffdf9;--ink:#2f3a33;--sage:#bcd3b8;--lav:#d9d0ee;--pink:#efc7ce;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1c211d;--card:#272e28;--ink:#eef0e8;--sage:#4e6b50;--lav:#57497a;--pink:#7c4752;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#1c211d;--card:#272e28;--ink:#eef0e8;--sage:#4e6b50;--lav:#57497a;--pink:#7c4752;color-scheme:dark}
+*{box-sizing:border-box}body{background-image:radial-gradient(#8fae9140 2px,transparent 2px);background-size:22px 22px;margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px 16px 90px}section{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 3px 12px #0001}
+input,select,button{font:inherit;color:inherit;width:100%;padding:11px;margin:4px 0;border-radius:12px;border:1px solid #8884;background:var(--card)}
+button{background:var(--sage);border:0;font-weight:600}p{display:flex;justify-content:space-between;gap:8px;margin:6px 0}b.big{font-size:32px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;font-size:12px;padding:10px 0}nav button.on{background:var(--lav)}.bar{height:10px;border-radius:5px;background:var(--lav)}
+</style>
+<main id="m"></main><nav id="n"></nav>
+<script>
+let d={t:[],bank:0,cash:0,budget:0},tab='Home';
+try{d=JSON.parse(localStorage.getItem('pl'))||d}catch(e){}
+const save=()=>{try{localStorage.setItem('pl',JSON.stringify(d))}catch(e){}draw()};
+const rs=p=>(p<0?'-₹':'₹')+(Math.abs(p)/100).toFixed(2),row=(a,b)=>`<p><span>${a}</span><span>${b}</span></p>`;
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const day=()=>{const x=new Date();return new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const sum=a=>a.reduce((n,x)=>n+x.a,0);
+const opts=a=>a.map(x=>`<option>${x}</option>`).join('');
+function draw(){
+ let bank=d.bank,cash=d.cash;
+ for(const x of d.t){const c=x.w=='Cash';if(x.k=='Transfer'){bank+=c?x.a:-x.a;cash+=c?-x.a:x.a}else{const v=x.k=='Income'?x.a:-x.a;c?cash+=v:bank+=v}}
+ const mo=d.t.filter(x=>x.d.startsWith(day().slice(0,7))),exp=mo.filter(x=>x.k=='Expense'),inc=sum(mo.filter(x=>x.k=='Income')),out=sum(exp);
+ const got=sum(d.t.filter(x=>x.c=='Pocket Money'&&x.k=='Income')),used=sum(d.t.filter(x=>x.p));
+ const pct=d.budget?Math.round(out/d.budget*100):0;
+ const warn=pct>=80?`<section style="background:var(--pink)">${pct>100?'You are over budget':'You have used 80% of your budget'} (${pct}%)</section>`:'';
+ let h='';
+ if(tab=='Home')h=`<h2>${d.name?'Hi, '+esc(d.name):'Hi there'}</h2>`+warn+`<section style="background:var(--sage)">Total money<br><b class="big">${rs(bank+cash)}</b>${row('Bank',rs(bank))+row('Cash',rs(cash))}</section>
+ <section><b>Add transaction</b><select id="k">${opts(['Expense','Income','Transfer'])}</select><input id="a" inputmode="decimal" placeholder="Amount ₹">
+ <select id="c">${opts(['Food','Groceries','Stationery','Travel','Shopping','Education','Entertainment','Pocket Money','Salary','Other'])}</select>
+ <select id="w">${opts(['UPI','Bank Transfer','Cash'])}</select><input id="dt" type="date" value="${day()}" max="${day()}"><input id="o" placeholder="Note (optional)">
+ <label><input type="checkbox" id="p" style="width:auto"> Paid from pocket money</label><small style="display:block">For a transfer, pick the wallet the money leaves.</small><button onclick="add()">Save transaction</button></section>
+ <section><b>This month (${day().slice(0,7)})</b><br><small>Starts again from zero on the 1st.</small>${row('Income',rs(inc))+row('Expenses',rs(out))+row('Savings',rs(inc-out))}</section>
+ <section style="background:var(--lav)"><b>Pocket money</b>${row('Received',rs(got))+row('Spent',rs(used))+row('Remaining',rs(got-used))}</section>`;
+ if(tab=='Transactions')h=[...d.t].sort((a,b)=>b.d.localeCompare(a.d)).map(x=>`<section>${row(x.d+', '+x.w,rs(x.a))+row(x.k+': '+(x.k=='Transfer'?'wallet':x.c),esc(x.o))}<button style="background:var(--pink)" onclick="del(${x.id},this)">Delete</button></section>`).join('')||'<section>No transactions yet. Add one from Home.</section>';
+ if(tab=='Reports'){const g={};exp.forEach(x=>g[x.c]=(g[x.c]||0)+x.a);h='<section><b>Spending this month</b>'+(Object.entries(g).sort((a,b)=>b[1]-a[1]).map(([c,v])=>row(c,rs(v))+`<div class="bar" style="width:${v/out*100}%"></div>`).join('')||'<p>Add an expense to see your report.</p>')+'</section>'}
+ if(tab=='Budget')h=warn+`<section>${row('Spent',rs(out))+row('Budget',rs(d.budget))}<input id="b" inputmode="decimal" placeholder="Monthly budget ₹"><button onclick="set('budget','b')">Save budget</button></section>`;
+ if(tab=='Profile')h=`<section><input id="nm" maxlength="30" placeholder="Your name" value="${esc(d.name||'')}"><button onclick="d.name=document.getElementById('nm').value.trim();save()">Save name</button><button onclick="d.theme=d.theme=='dark'?'light':'dark';save()">Switch light / dark</button></section><section>${row('Opening bank',rs(d.bank))}<input id="ob" inputmode="decimal" placeholder="Opening bank ₹"><button onclick="set('bank','ob')">Save bank balance</button>${row('Opening cash',rs(d.cash))}<input id="oc" inputmode="decimal" placeholder="Opening cash ₹"><button onclick="set('cash','oc')">Save cash balance</button></section>`;
+ if(d.theme)document.documentElement.dataset.theme=d.theme;
+ m.innerHTML=h;
+ n.innerHTML=['Home','Transactions','Reports','Budget','Profile'].map(x=>`<button class="${x==tab?'on':''}" onclick="tab='${x}';draw()">${x}</button>`).join('');
+}
+const paise=id=>{const v=document.getElementById(id).value.trim();return /^\d+(\.\d{1,2})?$/.test(v)?Math.round(v*100):null};
+function set(key,id){const v=paise(id);if(v!==null){d[key]=v;save()}else document.getElementById(id).placeholder='Enter a valid amount'}
+function add(){const v=id=>document.getElementById(id).value,a=paise('a');
+ if(!a||!v('dt')||v('dt')>day()){const e=document.getElementById('a');e.value='';e.placeholder='Enter a valid amount and date';return}
+ d.t.push({id:Date.now(),k:v('k'),a,c:v('c'),w:v('w'),d:v('dt'),o:v('o'),p:v('k')=='Expense'&&document.getElementById('p').checked});save()}
+function del(id,btn){if(btn.textContent=='Delete'){btn.textContent='Tap again to delete';return}d.t=d.t.filter(x=>x.id!=id);save()}
+draw();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+</script>
